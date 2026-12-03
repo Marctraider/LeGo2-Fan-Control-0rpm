@@ -372,9 +372,6 @@ const Content: FC = () => {
     
     let safeTemp = Math.max(0, Math.min(100, temp));
     let safeRpm = Math.max(0, Math.min(5200, rpm));
-    if (safeRpm > 0 && safeRpm < 1500) {
-      safeRpm = safeRpm < 750 ? 0 : 1500;
-    }
 
     pts[idx].temp = safeTemp;
     pts[idx].rpm = safeRpm;
