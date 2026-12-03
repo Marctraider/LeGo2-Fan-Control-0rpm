@@ -38,6 +38,9 @@ jobs:
             -o "$RUNNER_TEMP/decky-cli/decky"
           chmod +x "$RUNNER_TEMP/decky-cli/decky"
 
+      - name: Fix backend entrypoint permissions
+        run: chmod +x backend/entrypoint.sh
+
       - name: Build installable Decky plugin ZIP
         run: |
           mkdir -p "$RUNNER_TEMP/output"
