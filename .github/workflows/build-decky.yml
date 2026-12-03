@@ -1,0 +1,56 @@
+name: Build Decky plugin
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Download Decky CLI
+        run: |
+          mkdir -p "$RUNNER_TEMP/decky-cli"
+          curl -fL \
+            https://github.com/SteamDeckHomebrew/cli/releases/download/0.0.7/decky-linux-x86_64 \
+            -o "$RUNNER_TEMP/decky-cli/decky"
+          chmod +x "$RUNNER_TEMP/decky-cli/decky"
+
+      - name: Build installable Decky plugin ZIP
+        run: |
+          mkdir -p "$RUNNER_TEMP/output"
+          sudo "$RUNNER_TEMP/decky-cli/decky" plugin build -b \
+            -o "$RUNNER_TEMP/output" -s directory .
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/output"
+          ls -lah "$RUNNER_TEMP/output"
+          test -n "$(find "$RUNNER_TEMP/output" -maxdepth 1 -type f -name '*.zip' -print -quit)"
+
+      - name: Upload installable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeGo2-Fan-Control-0rpm-Decky
+          path: ${{ runner.temp }}/output/*.zip
+          if-no-files-found: error
+          retention-days: 14
