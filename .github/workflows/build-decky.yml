@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - master
+    paths:
+      - 'src/**'
+      - 'main.py'
+      - 'plugin.json'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'backend/**'
+      - 'py_modules/**'
   workflow_dispatch:
 
 permissions:
