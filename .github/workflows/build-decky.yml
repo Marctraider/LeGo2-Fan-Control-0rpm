@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -57,3 +57,15 @@ jobs:
           path: ${{ runner.temp }}/output/*.zip
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ZIP="$(find "$RUNNER_TEMP/output" -maxdepth 1 -type f -name '*.zip' -print -quit)"
+          test -n "$ZIP"
+          gh release create "v0.260430-0rpm-exp1" "$ZIP" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "LeGo2 Fan Control 0 RPM slider patch (experimental)" \
+            --prerelease \
+            --notes "Experimental Decky build of the 0 RPM slider patch. Removes the frontend clamp that snaps positive targets below 1500 RPM. This does not establish that the fan hardware can run stably at arbitrary positive speeds below 1500 RPM; actual low-speed behaviour is unverified. Use conservative temperature curves and monitor actual fan RPM and APU temperature. Existing backend thermal failsafe logic is unchanged and operates in curve-control mode; do not rely on it as a substitute for safe configuration."
