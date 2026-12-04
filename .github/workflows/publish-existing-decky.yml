@@ -1,0 +1,60 @@
+name: Publish experimental Decky release
+
+on:
+  push:
+    branches:
+      - master
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.event.head_commit.message == 'Publish already-built Decky ZIP as experimental prerelease'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download the previously successful build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ARTIFACT_DIR="$RUNNER_TEMP/previous-build"
+          mkdir -p "$ARTIFACT_DIR"
+          gh run download 47137036089 \
+            --repo "$GITHUB_REPOSITORY" \
+            --name "LeGo2-Fan-Control-0rpm-Decky" \
+            --dir "$ARTIFACT_DIR"
+
+          echo "Downloaded artifact contents:"
+          find "$ARTIFACT_DIR" -maxdepth 4 -type f -printf '%p (%s bytes)\\n'
+
+          ZIP="$(find "$ARTIFACT_DIR" -type f -name '*.zip' -print -quit)"
+          if [ -z "$ZIP" ]; then
+            PLUGIN_JSON="$(find "$ARTIFACT_DIR" -type f -name 'plugin.json' -print -quit)"
+            test -n "$PLUGIN_JSON"
+            PLUGIN_ROOT="$(dirname "$PLUGIN_JSON")"
+            ZIP="$RUNNER_TEMP/LeGo2-Fan-Control-0rpm-Decky.zip"
+            (cd "$PLUGIN_ROOT" && zip -rq "$ZIP" .)
+          fi
+
+          unzip -t "$ZIP"
+          unzip -Z1 "$ZIP" | grep -Eq '(^|/)plugin.json$'
+          unzip -Z1 "$ZIP" | grep -Eq '(^|/)dist/index.js$'
+
+          unzip -p "$ZIP" '*/dist/index.js' > "$RUNNER_TEMP/index.js"
+          if grep -Eq 'safeRpm.{0,30}< ?1500|safeRpm.{0,30}<1500' "$RUNNER_TEMP/index.js"; then
+            echo "The compiled bundle appears to contain the 1500 RPM clamp."
+            exit 1
+          fi
+
+          echo "RELEASE_ZIP=$ZIP" >> "$GITHUB_ENV"
+
+      - name: Publish experimental GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v0.260430-0rpm-exp1" "$RELEASE_ZIP" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "LeGo2 Fan Control 0 RPM slider patch (experimental)" \
+            --prerelease \
+            --notes "Experimental Decky build of the 0 RPM slider patch. Removes the frontend clamp that snaps positive targets below 1500 RPM. This does not establish that the fan hardware can run stably at arbitrary positive speeds below 1500 RPM; actual low-speed behaviour is unverified. Use conservative temperature curves and monitor actual fan RPM and APU temperature. Existing backend thermal failsafe logic is unchanged and operates in curve-control mode; do not rely on it as a substitute for safe configuration."
